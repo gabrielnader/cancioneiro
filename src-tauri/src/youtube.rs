@@ -466,6 +466,16 @@ pub fn palpite(titulo: &str, canal: &str, canal_confiavel: bool) -> (String, Str
         resto = &resto[a + f + 1..];
     }
     limpo.push_str(resto);
+    // "… | Clipe Oficial #EternoGonzagão": some a etiqueta e o pedaço que só
+    // anuncia o tipo do vídeo
+    let tem_ruido = |s: &str| s.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|p| RUIDO.contains(&p));
+    let limpo = limpo
+        .split('|')
+        .enumerate()
+        .filter(|(i, s)| *i == 0 || !tem_ruido(s))
+        .map(|(_, s)| s.split_whitespace().filter(|p| !p.starts_with('#')).collect::<Vec<_>>().join(" "))
+        .collect::<Vec<_>>()
+        .join(" - ");
     let arrumar = |s: &str| {
         s.split_whitespace()
             .collect::<Vec<_>>()
@@ -475,7 +485,7 @@ pub fn palpite(titulo: &str, canal: &str, canal_confiavel: bool) -> (String, Str
     };
     let igual = |a: &str, b: &str| !a.is_empty() && a.to_lowercase() == b.to_lowercase();
     let partes: Vec<String> = limpo
-        .replace(['–', '—', '|'], "-")
+        .replace(['–', '—'], "-")
         .split(" - ")
         .map(arrumar)
         .filter(|s| !s.is_empty())
@@ -741,6 +751,8 @@ mod tests {
         assert_eq!(p("Asa Branca (Ao Vivo)", "X", false), "Asa Branca (Ao Vivo)|");
         assert_eq!(p("Almir Sater – Tocando em Frente", "X", false), "Tocando em Frente|Almir Sater");
         assert_eq!(p("(Vídeo Oficial)", "X", false), "(Vídeo Oficial)|");
+        assert_eq!(p("Luiz Gonzaga - Asa Branca | Clipe Oficial #EternoGonzagão", "X", false), "Asa Branca|Luiz Gonzaga");
+        assert_eq!(p("ASA BRANCA  -   LUIZ GONZAGA  #", "Luiz Gonzaga", true), "ASA BRANCA|LUIZ GONZAGA");
         assert_eq!(p("Aberta (sem fim", "X", false), "Aberta (sem fim|");
     }
 
