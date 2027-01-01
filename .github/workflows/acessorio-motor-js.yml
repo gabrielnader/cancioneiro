@@ -1,0 +1,75 @@
+name: acessorio-motor-js
+
+# V17 — o motor de JavaScript (quickjs-ng) que o yt-dlp usa para resolver a
+# conta que o YouTube pede. 2 MB, contra ~100 MB do deno, e resolve em ~6 s.
+#
+# Windows e Linux: o executável oficial, REHOSPEDADO (endereço que não muda e
+# soma sob nosso controle, como os outros acessórios). macOS: construído aqui,
+# porque o oficial exige o macOS 26 — o mesmo tropeço do whisper-cli. Universal
+# e com mínimo macOS 12, conferido.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Lançamento de acessórios onde publicar"
+        required: true
+        default: "acessorios-v1"
+      quickjs:
+        description: "Versão do quickjs-ng"
+        required: true
+        default: "v0.19.0"
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    env:
+      VERSAO: ${{ github.event.inputs.quickjs }}
+    steps:
+      - name: Construir (universal, mínimo macOS 12)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$VERSAO" https://github.com/quickjs-ng/quickjs q
+          cmake -S q -B b -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake --build b --target qjs_exe -j 4
+          cp b/qjs qjs-macos12-universal
+      - name: Conferir processadores, sistema mínimo e execução
+        run: |
+          set -euo pipefail
+          for a in arm64 x86_64; do
+            lipo -archs qjs-macos12-universal | tr ' ' '\n' | grep -qx "$a"
+            m=$(vtool -arch "$a" -show-build qjs-macos12-universal | awk '/minos|version/ {print $2; exit}')
+            echo "$a: mínimo macOS $m"
+            [ "${m%%.*}" -le 12 ] || { echo "::error::exige macOS $m"; exit 1; }
+          done
+          otool -L qjs-macos12-universal
+          echo 'console.log(6*7)' > t.js
+          [ "$(./qjs-macos12-universal --script t.js)" = "42" ]
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: qjs-macos12-universal, retention-days: 1 }
+
+  publicar:
+    needs: mac
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: mac, path: saida }
+      - name: Rehospedar Windows e Linux, e publicar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag }}
+          VERSAO: ${{ github.event.inputs.quickjs }}
+        run: |
+          set -euo pipefail
+          cd saida
+          for f in qjs-windows-x86_64.exe qjs-linux-x86_64; do
+            curl -fsSL -O "https://github.com/quickjs-ng/quickjs/releases/download/$VERSAO/$f"
+          done
+          sha256sum * | tee SHA256SUMS-motor-js.txt
+          stat -c '%n %s' *
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber *
