@@ -237,6 +237,58 @@ test("“Como faço?”: conferir as sugestões por dentro da conferência", asy
   await expect(balao).toContainText("“Usar o novo” grava");
 });
 
+test("trazer música da internet: procurar, ouvir, conferir, escolher a pasta e guardar (V17)", async ({ page }) => {
+  const errors = trackErrors(page);
+  await resetApp(page);
+  await expect(page.getByRole("button", { name: "Trazer música da internet" })).toHaveCount(0); // sem pasta
+  await addMockFolder(page);
+  await page.getByLabel("Procurar uma música").fill("asa branca");
+  await page.getByRole("button", { name: "Trazer música da internet" }).click();
+  const janela = page.getByRole("dialog");
+  // o que a pessoa já tinha escrito vem junto
+  await expect(janela.getByLabel(/Escreva o nome da música/)).toHaveValue("asa branca");
+  await expect(janela).toContainText("cerca de 40 MB");
+  await janela.getByRole("button", { name: "Procurar" }).click();
+  await expect(janela.getByRole("listitem")).toHaveCount(3);
+  await janela.getByRole("button", { name: "Ouvir Asa Branca", exact: true }).click();
+  await expect(janela.getByLabel("Ouvindo Asa Branca")).toBeVisible();
+  await janela.getByRole("button", { name: "Trazer Coração Sertanejo" }).click();
+  await expect(janela).toContainText("Você já tem uma música com este nome");
+  await janela.getByRole("button", { name: "Voltar para a lista" }).click();
+  await janela.getByRole("button", { name: "Trazer Asa Branca", exact: true }).click();
+  await expect(janela.getByLabel("Quem canta")).toHaveValue("Luiz Gonzaga");
+  await janela.getByRole("button", { name: /Inverter/ }).click();
+  await expect(janela.getByLabel("Nome da música")).toHaveValue("Luiz Gonzaga");
+  await janela.getByRole("button", { name: /Inverter/ }).click();
+  await expect(janela.getByLabel("Guardar em qual pasta?")).toHaveValue("/musicas/mock");
+  await janela.getByRole("button", { name: "Trazer para a biblioteca" }).click();
+  await expect(janela).toContainText("já está na pasta mock");
+  await expect(janela.getByRole("status")).not.toContainText("Procurando a letra");
+  await janela.getByRole("button", { name: "Fechar" }).click();
+  await page.getByRole("button", { name: "Limpar busca" }).click();
+  await expect(page.getByRole("option").filter({ hasText: "Asa Branca" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("trazer música: a falha aparece com a frase, e o “Como faço?” acompanha (V17)", async ({ page }) => {
+  await resetApp(page);
+  await addMockFolder(page);
+  await page.getByRole("button", { name: "Como faço?" }).click();
+  await page.getByRole("button", { name: "Como eu trago uma música nova da internet?" }).click();
+  const balao = page.locator("section[role=dialog]").last();
+  await page.getByRole("button", { name: "Trazer música da internet" }).click();
+  await expect(balao).toContainText("clique em “Procurar”");
+  const campo = page.getByLabel(/Escreva o nome da música/);
+  await campo.fill("robô");
+  await campo.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("não é um robô");
+  await campo.fill("asa branca");
+  await campo.press("Enter");
+  await expect(balao).toContainText("Clique em “Ouvir”");
+  await page.getByRole("button", { name: "Trazer Asa Branca", exact: true }).click();
+  await expect(balao).toContainText("escolha em qual pasta");
+});
+
 test("“Como faço?” em janela estreita: o guia abre a gaveta das listas primeiro", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 700 });
   await resetApp(page);

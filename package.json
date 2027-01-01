@@ -1,7 +1,7 @@
 {
   "name": "cancioneiro",
   "private": true,
-  "version": "0.13.24",
+  "version": "0.14.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -7,6 +7,8 @@ import type {
   SearchResult,
   Song,
   SituacaoDoArquivo,
+  AchadoNoYoutube,
+  ProgressoDoYoutube,
 } from "./types";
 
 /**
@@ -632,6 +634,18 @@ export interface Backend {
   /** V16.4 — os originais guardados na pasta do app. */
   copiasGuardadas(): Promise<{ quantas: number; bytes: number }>;
   apagarCopiasGuardadas(): Promise<void>;
+  /** V17 — "Trazer música da internet": existe aqui? já baixou o programa? */
+  youtubeSituacao(): Promise<{ disponivel: boolean; pronto: boolean; megas: number }>;
+  /** `null` = a pessoa cancelou (nas três abaixo). */
+  youtubeBuscar(texto: string, jobId: string): Promise<AchadoNoYoutube[] | null>;
+  /** Baixa só para ouvir, na pasta do app; devolve o caminho. */
+  youtubeBaixar(videoId: string, jobId: string): Promise<string | null>;
+  /** Cria o MP3 na pasta escolhida e devolve a música já na biblioteca. */
+  youtubeTrazer(videoId: string, pasta: string, nome: string, quemCanta: string, jobId: string): Promise<Song | null>;
+  youtubeCancelar(jobId: string): Promise<void>;
+  /** Joga fora o que foi baixado só para ouvir. */
+  youtubeLimpar(): Promise<void>;
+  onYoutubeProgresso(cb: (p: ProgressoDoYoutube) => void): Promise<() => void>;
   /** Assina `pacote:progresso` (montar ou receber o pacote). */
   onPacoteProgresso(cb: (p: { done: number; total: number }) => void): Promise<() => void>;
   /** Assina `transcricao:progresso` — mesmo contrato dos outros progressos. */
@@ -889,6 +903,34 @@ function tauriBackend(): Backend {
     async apagarCopiasGuardadas() {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("apagar_copias_guardadas");
+    },
+    async youtubeSituacao() {
+      const { invoke } = await import("@tauri-apps/api/core");
+      return invoke<{ disponivel: boolean; pronto: boolean; megas: number }>("youtube_situacao");
+    },
+    async youtubeBuscar(texto, jobId) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      return invoke<AchadoNoYoutube[] | null>("youtube_buscar", { texto, jobId });
+    },
+    async youtubeBaixar(videoId, jobId) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      return invoke<string | null>("youtube_baixar", { videoId, jobId });
+    },
+    async youtubeTrazer(videoId, pasta, nome, quemCanta, jobId) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      return invoke<Song | null>("youtube_trazer", { videoId, pasta, nome, quemCanta, jobId });
+    },
+    async youtubeCancelar(jobId) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("acessorio_cancelar", { downloadId: jobId });
+    },
+    async youtubeLimpar() {
+      const { invoke } = await import("@tauri-apps/api/core");
+      return invoke<void>("youtube_limpar");
+    },
+    async onYoutubeProgresso(cb) {
+      const { listen } = await import("@tauri-apps/api/event");
+      return listen<ProgressoDoYoutube>("youtube:progresso", (e) => cb(e.payload));
     },
     async onPacoteProgresso(cb) {
       const { listen } = await import("@tauri-apps/api/event");

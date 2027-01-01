@@ -1,0 +1,27 @@
+name: youtube-fumaca
+
+# V17 — o "Trazer música da internet" com os programas DE VERDADE, nos três
+# sistemas: baixa o yt-dlp e o motor, e faz uma busca pelo código do app. O
+# download da música o YouTube barra em servidores ("não é um robô"); o teste
+# aceita essa resposta, e só essa. Rodar antes de publicar mudança aqui.
+
+on: workflow_dispatch
+
+jobs:
+  busca:
+    strategy:
+      fail-fast: false
+      matrix:
+        so: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.so }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: startsWith(matrix.so, 'ubuntu')
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: mkdir -p dist && echo ok > dist/index.html
+        shell: bash
+      - working-directory: src-tauri
+        run: cargo test --test youtube -- --include-ignored --nocapture

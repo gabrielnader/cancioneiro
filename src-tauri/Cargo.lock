@@ -256,9 +256,10 @@ dependencies = [
 
 [[package]]
 name = "cancioneiro"
-version = "0.13.24"
+version = "0.14.0"
 dependencies = [
  "flate2",
+ "libc",
  "lofty",
  "mp3lame-encoder",
  "rusqlite",

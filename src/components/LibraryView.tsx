@@ -6,6 +6,7 @@ import { useToastStore } from "../stores/toastStore";
 import { SearchBar } from "./SearchBar";
 import { SongList } from "./SongList";
 import { AddFolderButton } from "./AddFolderButton";
+import { TrazerMusica } from "./TrazerMusica";
 
 /** Coluna central: busca + lista (F1 UI / F2 / filtro de pasta V4 F11). */
 export function LibraryView() {
@@ -46,6 +47,8 @@ export function LibraryView() {
             {visibleResults.length === 1 ? "encontrada" : "encontradas"}
           </p>
         )}
+        {/* V17 — sem pasta não há onde guardar: o botão espera a primeira */}
+        {folders.length > 0 && <TrazerMusica procurando={isRealSearch ? query.trim() : ""} />}
       </div>
 
       {folderFilter && (

@@ -41,6 +41,7 @@ export type GuiaId =
   | "consertar-arquivo"
   | "atualizar"
   | "tela-escura"
+  | "trazer"
   | "primeiros-passos";
 
 /** O retrato do começo do guia, para as condições compararem. */
@@ -410,6 +411,39 @@ export const GUIAS: Record<GuiaId, Guia> = {
     impedimento: semMusicas,
     fim: "Pronto! Para desfazer, é só desmarcar a mesma caixa.",
   },
+  trazer: {
+    pergunta: "Como eu trago uma música nova da internet?",
+    passos: [
+      {
+        alvo: "trazer-musica",
+        texto: "Clique em “Trazer música da internet”.",
+        avanca: "clique",
+        antes: naBiblioteca,
+        semAlvo: "Esta parte não existe para este computador.",
+      },
+      {
+        alvo: "youtube-busca",
+        texto:
+          "Escreva o nome da música e quem canta, e clique em “Procurar”. Na primeira vez demora mais, porque o app baixa um programa.",
+        avanca: "quando",
+        quando: () => visivel("youtube-resultados"),
+      },
+      {
+        alvo: "youtube-resultados",
+        texto: "Clique em “Ouvir” para conferir se é a música certa. Quando achar, clique em “Trazer”.",
+        avanca: "quando",
+        quando: () => visivel("youtube-conferir"),
+      },
+      {
+        alvo: "youtube-conferir",
+        texto:
+          "Confira o nome e quem canta, escolha em qual pasta guardar e clique em “Trazer para a biblioteca”.",
+        avanca: "botao",
+      },
+    ],
+    impedimento: semMusicas,
+    fim: "Agora é com você: confira, escolha a pasta e clique em “Trazer para a biblioteca”. O app ainda procura a letra sozinho.",
+  },
   tema: {
     pergunta: "Como eu acho as músicas de um tema?",
     passos: [
@@ -586,7 +620,7 @@ export const GUIAS: Record<GuiaId, Guia> = {
 
 /** As perguntas da lista do "Como faço?", na ordem da tela. */
 export const GRUPOS_DE_PERGUNTAS: { titulo: string; perguntas: GuiaId[] }[] = [
-  { titulo: "Ouvir", perguntas: ["achar", "tocar", "ver-letra", "letra-maior", "pasta", "tema"] },
+  { titulo: "Ouvir", perguntas: ["achar", "tocar", "ver-letra", "letra-maior", "pasta", "tema", "trazer"] },
   { titulo: "Listas de músicas", perguntas: ["criar-lista", "por-na-lista", "mudar-ordem", "tocar-lista", "tirar-da-lista"] },
   {
     titulo: "Nome, cantor e letra",

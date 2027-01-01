@@ -124,6 +124,24 @@ export interface ScanProgress {
   total: number;
 }
 
+/** V17 — um vídeo achado na busca de "Trazer música da internet". */
+export interface AchadoNoYoutube {
+  id: string;
+  /** o título como está no YouTube */
+  titulo: string;
+  canal: string;
+  segundos: number | null;
+  /** o palpite para a etiqueta; a pessoa confere antes de trazer */
+  nome: string;
+  quem_canta: string;
+}
+
+export interface ProgressoDoYoutube {
+  job_id: string;
+  fase: "programa" | "musica" | "salvando";
+  porcento: number | null;
+}
+
 /** V16.4 — o que o arquivo .mp3 é por dentro. */
 export type ConteudoDoArquivo = "mp3" | "mp3_em_wav" | "wav" | "mp4";
 

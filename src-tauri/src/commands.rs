@@ -612,7 +612,8 @@ fn mensagem_de_status(status: u16, destino: Destino) -> &'static str {
 /// endereço legítimo chamando o fetcher baixaria 13 MB de binário a cada
 /// rodada de CI.
 fn destino_de_acessorio_permitido(url: &str) -> bool {
-    url.starts_with(crate::acessorios::URL_BASE)
+    // V17 — e o lançamento oficial do yt-dlp, só para o "Trazer música"
+    url.starts_with(crate::acessorios::URL_BASE) || crate::youtube::destino_permitido(url)
 }
 
 /// Fetcher real dos acessórios. Ponto de rede SEPARADO do funil, e com a
@@ -2636,4 +2637,147 @@ pub fn copias_guardadas(state: State<'_, Db>) -> Result<CopiasGuardadas> {
 pub fn apagar_copias_guardadas(state: State<'_, Db>) -> Result<()> {
     let conn = state.lock()?;
     crate::conversao::apagar_copias(&conn)
+}
+
+// ---------------------------------------------------------------------------
+// V17 — "Trazer música da internet"
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize)]
+pub struct SituacaoDoYoutube {
+    /// há programa para este computador
+    pub disponivel: bool,
+    /// já foi tudo baixado
+    pub pronto: bool,
+    pub megas: u64,
+}
+
+#[derive(Clone, Serialize)]
+struct ProgressoDoYoutube {
+    job_id: String,
+    /// "programa" (primeira vez, ou versão nova) | "musica" | "salvando"
+    fase: &'static str,
+    porcento: Option<u8>,
+}
+
+/// Um por vez: dois preparos ao mesmo tempo trocariam o programa um do outro.
+static PREPARO_DO_YOUTUBE: Mutex<()> = Mutex::new(());
+
+fn pasta_do_youtube(app: &AppHandle) -> Result<PathBuf> {
+    Ok(pasta_do_app(app)?.join("temporarios").join("youtube"))
+}
+
+/// Faz `tarefa` com os programas prontos. Quando a falha tem cara de versão
+/// velha, confere de novo se saiu outra e tenta mais uma vez.
+fn com_o_youtube<T>(
+    app: &AppHandle,
+    state: &Db,
+    job_id: &str,
+    tarefa: impl Fn(&crate::youtube::Programas, &dyn Fn(&'static str, Option<u8>), &dyn Fn() -> bool) -> Result<Option<T>>,
+) -> Result<Option<T>> {
+    let cache = diretorio_de_cache(app)?;
+    let cancelar = state.scan_begin(job_id)?;
+    let avisar = |fase: &'static str, porcento: Option<u8>| {
+        let _ = app.emit("youtube:progresso", ProgressoDoYoutube { job_id: job_id.to_string(), fase, porcento });
+    };
+    let cancelado = || cancelar.load(Ordering::SeqCst);
+    let preparar = |forcar: bool| {
+        let _um_por_vez = PREPARO_DO_YOUTUBE.lock().unwrap_or_else(|e| e.into_inner());
+        let ultimo = std::cell::Cell::new(None);
+        crate::youtube::preparar(
+            &cache,
+            &acessorio_fetcher,
+            forcar,
+            &|feitos, total| {
+                let p = total.filter(|t| *t > 0).map(|t| (feitos * 100 / t).min(100) as u8);
+                if ultimo.replace(Some(p)) != Some(p) {
+                    avisar("programa", p);
+                }
+            },
+            &cancelado,
+        )
+    };
+    let fazer = || -> Result<Option<T>> {
+        let Some(p) = preparar(false)? else { return Ok(None) };
+        match tarefa(&p, &avisar, &cancelado) {
+            Err(e) if crate::youtube::pode_ser_versao_velha(&e) => {
+                let Some(p) = preparar(true)? else { return Ok(None) };
+                tarefa(&p, &avisar, &cancelado)
+            }
+            outro => outro,
+        }
+    };
+    let r = fazer();
+    state.scan_end(job_id);
+    r
+}
+
+#[tauri::command(async)]
+pub fn youtube_situacao(app: AppHandle) -> Result<SituacaoDoYoutube> {
+    let (disponivel, pronto) = crate::youtube::situacao(&diretorio_de_cache(&app)?);
+    Ok(SituacaoDoYoutube { disponivel, pronto, megas: crate::youtube::MEGAS })
+}
+
+/// `null` = cancelado.
+#[tauri::command(async)]
+pub fn youtube_buscar(
+    app: AppHandle,
+    state: State<'_, Db>,
+    texto: String,
+    job_id: String,
+) -> Result<Option<Vec<crate::youtube::Achado>>> {
+    com_o_youtube(&app, &state, &job_id, |p, _, cancelado| {
+        let achados = crate::youtube::buscar(p, &texto, cancelado)?;
+        Ok((!cancelado()).then_some(achados))
+    })
+}
+
+/// Baixa o som para a pasta do app, para ouvir antes de trazer. Devolve o
+/// caminho; `null` = cancelado. Nada toca na pasta das músicas.
+#[tauri::command(async)]
+pub fn youtube_baixar(app: AppHandle, state: State<'_, Db>, video_id: String, job_id: String) -> Result<Option<String>> {
+    let pasta = pasta_do_youtube(&app)?;
+    Ok(com_o_youtube(&app, &state, &job_id, |p, avisar, cancelado| {
+        crate::youtube::baixar(p, &video_id, &pasta, &|n| avisar("musica", Some(n)), cancelado)
+    })?
+    .map(|p| p.to_string_lossy().into_owned()))
+}
+
+/// "Trazer para a biblioteca": baixa (se ainda não baixou), converte em MP3 e
+/// cria o arquivo NOVO na pasta escolhida. `null` = cancelado.
+#[tauri::command(async)]
+pub fn youtube_trazer(
+    app: AppHandle,
+    state: State<'_, Db>,
+    video_id: String,
+    pasta: String,
+    nome: String,
+    quem_canta: String,
+    job_id: String,
+) -> Result<Option<Song>> {
+    let temporarios = pasta_do_youtube(&app)?;
+    let mp3 = com_o_youtube(&app, &state, &job_id, |p, avisar, cancelado| {
+        let Some(m4a) =
+            crate::youtube::baixar(p, &video_id, &temporarios, &|n| avisar("musica", Some(n)), cancelado)?
+        else {
+            return Ok(None);
+        };
+        avisar("salvando", None);
+        let mp3 = crate::youtube::montar_mp3(&m4a, &temporarios, &video_id, &nome, &quem_canta)?;
+        Ok((!cancelado()).then_some(mp3))
+    })?;
+    let Some(mp3) = mp3 else { return Ok(None) };
+    let conn = state.lock()?;
+    let song = crate::youtube::salvar(&conn, Path::new(&pasta), &nome, &quem_canta, &mp3)?;
+    if let Some(m4a) = crate::youtube::baixado(&video_id, &temporarios) {
+        let _ = std::fs::remove_file(m4a);
+    }
+    Ok(Some(song))
+}
+
+/// Ao fechar a janela: o que foi baixado só para ouvir vai embora.
+#[tauri::command(async)]
+pub fn youtube_limpar(app: AppHandle) -> Result<()> {
+    let _ = std::fs::remove_dir_all(pasta_do_youtube(&app)?);
+    Ok(())
 }

@@ -1,6 +1,6 @@
 [package]
 name = "cancioneiro"
-version = "0.13.24"
+version = "0.14.0"
 description = "Cancioneiro — player offline com busca por letra"
 authors = ["Avantsoft"]
 edition = "2021"
@@ -60,6 +60,10 @@ mp3lame-encoder = "0.3"
 # FDK AAC (C++, compilado junto pelo `fdk-aac-sys`): licença própria da
 # Fraunhofer, que permite redistribuir; usado só para LER o M4A no conserto.
 symphonia-adapter-fdk-aac = "0.2"
+
+# V17 — encerrar o yt-dlp E o processo filho em que ele se desempacota
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 tempfile = "3"

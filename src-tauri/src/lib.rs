@@ -15,6 +15,7 @@ pub mod processo;
 pub mod search;
 pub mod transcricao;
 pub mod writer;
+pub mod youtube;
 
 use tauri::Manager;
 
@@ -85,6 +86,11 @@ pub fn run() {
             commands::musicas_para_consertar,
             commands::copias_guardadas,
             commands::apagar_copias_guardadas,
+            commands::youtube_situacao,
+            commands::youtube_buscar,
+            commands::youtube_baixar,
+            commands::youtube_trazer,
+            commands::youtube_limpar,
             commands::acessorios_estado,
             commands::acessorio_baixar,
             commands::acessorio_cancelar,

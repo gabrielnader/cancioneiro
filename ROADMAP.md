@@ -9,6 +9,7 @@ Decidido pelo dono do produto em 04/11/2026. A ordem é a de execução.
    novo" em Configurações) e refeito na v0.13.19 com o "Como faço?", que
    mostra o caminho na tela de verdade. Antes dele, fora da lista: "Consertar o arquivo"
    (v0.13.16–17).
+   *Fora da fila:* ~~**Trazer música da internet**~~ — feito na v0.14.0.
 3. **"Enviar um problema"** — monta um relatório (versão, erro, sistema; sem
    dado pessoal) para a pessoa mandar a quem organiza.
 4. **Cópia de segurança das playlists** — hoje elas moram só no banco do app.

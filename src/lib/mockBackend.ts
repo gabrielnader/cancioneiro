@@ -2746,6 +2746,49 @@ export function createMockBackend(): MockBackend {
       return state.chaveDoGrupo === true;
     },
     async definirTocando() {},
+    // V17 — no navegador não há yt-dlp: três achados fixos, e "trazer" põe a
+    // música na pasta escolhida. Procurar por "robô" faz o papel da falha.
+    async youtubeSituacao() {
+      return { disponivel: true, pronto: false, megas: 40 };
+    },
+    async youtubeBuscar(texto: string) {
+      if (texto.includes("robô")) {
+        throw new Error("o YouTube pediu para confirmar que não é um robô. Costuma passar sozinho: espere alguns minutos e tente de novo");
+      }
+      if (texto.includes("nada")) return [];
+      return [
+        { id: "P6cP1rUfyNo", titulo: "Asa Branca", canal: "Luiz Gonzaga", segundos: 170, nome: "Asa Branca", quem_canta: "Luiz Gonzaga" },
+        { id: "zsFSHg2hxbc", titulo: "Luiz Gonzaga - Asa Branca ft. Fagner, Sivuca, Guadalupe (Vídeo Oficial)", canal: "Luiz Gonzaga", segundos: 340, nome: "Asa Branca ft. Fagner, Sivuca, Guadalupe", quem_canta: "Luiz Gonzaga" },
+        { id: "nQm4uJn0090", titulo: "Coração Sertanejo", canal: "Nilton Roberto", segundos: null, nome: "Coração Sertanejo", quem_canta: "" },
+      ];
+    },
+    async youtubeBaixar() {
+      return "/musicas/mock/com_letra.mp3";
+    },
+    async youtubeTrazer(_videoId: string, pasta: string, nome: string, quemCanta: string): Promise<Song | null> {
+      const folder = state.folders.find((f) => pasta === f.path || pasta.startsWith(`${f.path}/`));
+      if (!folder) throw new Error("esta pasta não está no Cancioneiro. Escolha outra");
+      const nova = {
+        id: state.nextSongId++,
+        file_path: `${pasta}/${quemCanta ? `${nome} - ${quemCanta}` : nome}.mp3`,
+        folder_id: folder.id,
+        title: nome,
+        artist: quemCanta || null,
+        album: null,
+        duration_seconds: 170,
+        has_lyrics: false,
+        available: true,
+        lyrics: null,
+      };
+      state.songs.push(nova);
+      save();
+      return toSong(nova);
+    },
+    async youtubeCancelar() {},
+    async youtubeLimpar() {},
+    async onYoutubeProgresso() {
+      return () => {};
+    },
     async onPacoteProgresso() {
       return () => {};
     },

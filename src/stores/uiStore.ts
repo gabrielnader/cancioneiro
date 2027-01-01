@@ -43,6 +43,9 @@ interface UiState {
    * Configurações abre de novo sem mexer nisto.
    */
   tutorialVisto: boolean;
+  /** V17 — a última pasta escolhida em "Trazer música da internet". */
+  pastaDasTrazidas: string;
+  setPastaDasTrazidas: (pasta: string) => void;
   /** V16.6 — o tutorial está na tela agora (não é guardado). */
   tutorialAberto: boolean;
   abrirTutorial: () => void;
@@ -101,6 +104,8 @@ export function createUiStore() {
         theme: "auto",
         openFolders: [],
         tutorialVisto: false,
+        pastaDasTrazidas: "",
+        setPastaDasTrazidas: (pasta) => set({ pastaDasTrazidas: pasta }),
         tutorialAberto: false,
         abrirTutorial: () => set({ tutorialAberto: true }),
         fecharTutorial: () => set({ tutorialAberto: false, tutorialVisto: true }),
@@ -146,6 +151,7 @@ export function createUiStore() {
           theme: s.theme,
           openFolders: s.openFolders,
           tutorialVisto: s.tutorialVisto,
+          pastaDasTrazidas: s.pastaDasTrazidas,
         }),
         // V11 — reaplica o tema já resolvido assim que o `persist` termina de
         // ler o localStorage (troca de aba, ou qualquer hidratação tardia).

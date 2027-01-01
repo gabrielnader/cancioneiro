@@ -184,6 +184,15 @@ pub fn preparar(path: &Path, temporarios: &Path) -> Result<Preparado> {
     Ok(Preparado { conteudo, original, novo })
 }
 
+/// V17 — só o som de um M4A, como MP3 sem etiqueta: a música trazida da
+/// internet ganha a dela com o que a pessoa conferiu, e não com a do vídeo.
+pub fn so_o_som(path: &Path) -> Result<Vec<u8>> {
+    let original = std::fs::read(path).map_err(|_| AppError(ERRO_DE_LEITURA.into()))?;
+    let (fluxo, segundos) = recodificar(&original, conteudo_dos_bytes(&original))?;
+    conferir(&fluxo, &fluxo, Conteudo::Mp4, Some(segundos))?;
+    Ok(fluxo)
+}
+
 struct Apaga(PathBuf);
 impl Drop for Apaga {
     fn drop(&mut self) {

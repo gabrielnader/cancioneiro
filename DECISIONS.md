@@ -2970,3 +2970,13 @@ gravação; o desfecho da gravação conta o que foi feito.
 - Duas versões novas, sem `GGML_NATIVE` e sem AVX-512: a comum (AVX2/FMA, quase todo computador de 2013 em diante) e a básica (sem AVX no ggml, para Celeron/Pentium). O app escolhe pelo processador (`is_x86_feature_detected!`). A montagem confere: zero AVX-512 nas duas, e na básica só o AVX/FMA do runtime estático do MSVC, que usa essas instruções depois de conferir o processador (limites de 400/200, contra 3.300 da comum).
 - O processo morto por instrução que o processador não tem (0xC000001D no Windows, SIGILL no Unix) virou veredito sobre a máquina, como a DLL que falta.
 - Linux conferido: sem AVX-512. macOS: já era montado sem `GGML_NATIVE`.
+
+## V17 — "Trazer música da internet"
+- Pedido do dono do produto: procurar e baixar do YouTube dentro do app, sem abrir o YouTube nem copiar endereço (o yt-convert dele exigia isso). Avisado do direito autoral, dos termos do YouTube e de que quebra de tempos em tempos, aprovou as exceções: a rede neste ponto, a pedido; e CRIAR arquivo na pasta das músicas.
+- A exceção é estreita: só arquivo novo (`create_new`; nome repetido ganha "(2)"), só dentro de pasta que já está no app, e só depois de a pessoa conferir nome, quem canta e pasta. A pasta sai da mesma árvore da lateral, e a última escolhida volta marcada.
+- yt-dlp oficial, sem soma fixa no código — a exceção à regra dos acessórios. Do yt-convert veio a lição: o YouTube quebra versão velha em semanas, e o app não pode depender de um lançamento nosso. A soma vem do SHA2-256SUMS do último lançamento, uma vez por dia; falha com cara de versão velha confere na hora e tenta de novo; sem rede, vale a que existe. O arquivo é conferido contra a soma a cada uso.
+- O YouTube exige um motor de JavaScript: quickjs-ng (2 MB), e não o deno (~100 MB). Medido: 6,4 s na conta do player atual, contra 0,9 s do Node. O oficial de Mac exige macOS 26; o nosso (`acessorio-motor-js.yml`) é universal com mínimo macOS 12.
+- Sem ffmpeg: baixa-se o M4A (AAC) e o `conversao.rs` faz o MP3. "Ouvir" baixa para a pasta do app e toca de lá; fechar a janela apaga.
+- Quem canta só é sugerido quando o título tem "Fulano - Música" ou o canal é mesmo de artista: o canal de quem postou não é quem canta. Depois de guardar, o "Completar" roda só nessa música e só preenche o vazio. A etiqueta guarda de onde veio (TXXX:VEIO_DO_YOUTUBE).
+- Cancelar encerra também o processo filho do yt-dlp (que se desempacota e roda num filho).
+- Erros traduzidos, com o detalhe cru quando a causa é desconhecida (lição da V16.11). Não provado aqui: o download em si — o YouTube barra servidores ("não é um robô"). O `youtube-fumaca.yml` prova o resto nos três sistemas.

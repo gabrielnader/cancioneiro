@@ -43,6 +43,7 @@ describe("Como faço? — os guias (V16.7)", () => {
       "Uma música diz que “não aceita gravação”. E agora?",
       "Como eu atualizo o app?",
       "Como eu deixo a tela clara ou escura?",
+      "Como eu trago uma música nova da internet?",
     ]) {
       expect(todas).toContain(p);
     }
